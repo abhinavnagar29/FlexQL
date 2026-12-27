@@ -187,7 +187,8 @@ async function visit(name) {
     if (visited) out.replaceChildren(); // each view starts on a clean screen
     visited = true;
     await run(views[name]);
-    if (name === 'projects' || name === 'history') say('Click a project to open it.');
+    if (name === 'about') { await run('SELECT I_CAN, PROOF FROM ABHINAV;'); out.scrollTop = 0; }
+    if (name !== 'skills') say('Click a project to open it.');
 }
 const mark = (name) => { for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', String(b.dataset.view === name)); };
 

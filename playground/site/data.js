@@ -26,6 +26,19 @@ export const projects = [
         what: 'Sorts skin images into 22 conditions and shows what it looked at.', result: 'right condition in its top 3, 90.4% of the time' },
 ];
 
+// What I can do, and the project that proves it. The profile's recording shows this table.
+export const can = [
+    ['build a database engine', 'FlexQL, 1.85 million rows inserted per second'],
+    ['stop race conditions', 'LinkVault, 100 people race for 9 views, 9 get in'],
+    ['make search fast', 'OmniStream, vector search made 17x faster'],
+    ['keep an AI agent safe', 'Lazy Planner, 1 function can change a calendar'],
+    ['measure what an LLM knows', 'IndicLens, 4,869 questions across 9 dimensions'],
+    ['train and ship a model', 'NewsGauge, 81.1% F1, live for anyone to try'],
+    ['simulate a network', 'SimNet, 19.3% lower latency from caching'],
+    ['share memory without locks', 'SyncText, many editors, one document'],
+    ['write a shell in C', 'MyTerm, down to fork, exec and pipes'],
+];
+
 const history = [
     ['Jan 2027', 'Teaching assistant for Agentic AI at IIT Kharagpur, starting'],
     ['Dec 2026', 'LinkVault version 2 goes live'],
@@ -54,6 +67,8 @@ const rows = (list) => list.map((r) => `(${r.map((v) => (typeof v === 'number' ?
 export const seed = [
     'CREATE TABLE ME (NAME VARCHAR(64), DOES VARCHAR(128), HOW VARCHAR(128), STUDIES VARCHAR(128), NOW VARCHAR(128), NEXT VARCHAR(128));',
     `INSERT INTO ME VALUES ${rows([['Abhinav Nagar', 'databases, backend systems and applied ML', 'I learn a system by building the layer underneath it', 'M.Tech CSE, IIT Kharagpur, 2025 to 2027', 'building IndicLens, my thesis', 'SDE and ML engineering roles from 2027']])};`,
+    'CREATE TABLE ABHINAV (I_CAN VARCHAR(64), PROOF VARCHAR(96));',
+    `INSERT INTO ABHINAV VALUES ${rows(can)};`,
     'CREATE TABLE PROJECTS (ID INT PRIMARY KEY, NAME VARCHAR(32), RESULT VARCHAR(64), WHAT VARCHAR(160), BUILT VARCHAR(64), TOOLS VARCHAR(96));',
     `INSERT INTO PROJECTS VALUES ${rows(projects.map((p, i) => [i + 1, p.name, p.result, p.what, p.built, p.tools]))};`,
     'CREATE TABLE HISTORY (ID INT PRIMARY KEY, YEARS VARCHAR(32), WHAT VARCHAR(128));',

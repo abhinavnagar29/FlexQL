@@ -37,7 +37,7 @@ const say = (text, cls = 'dim') => { const n = el('div', cls, text); print(n); r
 const echo = (text, prompt = dead ? '$' : 'flexql>') => { print(el('div', 'cmd', el('b', '', prompt), ` ${text.length > 400 ? `${text.slice(0, 400)}...` : text}`)); out.scrollTop = out.scrollHeight; };
 
 // ---- the process, and the disk that outlives it
-let worker, module, waiting, dead = true, busy = false, nextId = 0, hasAccounts = false;
+let worker, module, waiting, dead = true, busy = false, nextId = 0, hasAccounts = false, tryId = 0;
 const disk = { parts: [], size: 0, last: [] };
 
 function write(part) {
@@ -67,7 +67,9 @@ function showMemory(tables) {
     $('state').textContent = dead ? 'process killed' : 'running';
     if (dead) $('tables').replaceChildren(el('div', '', 'Empty. The tables are gone.'));
     else if (tables) {
-        hasAccounts = tables.some((t) => t.name === 'ACCOUNTS');
+        const accounts = tables.find((t) => t.name === 'ACCOUNTS');
+        hasAccounts = Boolean(accounts);
+        tryId = accounts?.rows > 777777 ? 777777 : Math.ceil((accounts?.rows ?? 0) / 2);
         $('tables').replaceChildren(...tables.map((t) => el('div', '', el('b', '', t.name), `${num(t.rows)} ${t.rows === 1 ? 'row' : 'rows'}`)));
     }
 }
@@ -121,7 +123,7 @@ async function sql(text) {
 async function load(text) {
     const n = Number((text.split(/\s+/)[1] ?? '1000000').replace(/[,_]/g, ''));
     if (!Number.isInteger(n) || n < 1 || n > 1000000) return say('Pick a number from 1 to 1,000,000, like: load 1000000', 'err');
-    if (hasAccounts) return say('ACCOUNTS is already loaded. Try: SELECT * FROM ACCOUNTS WHERE ID = 777;');
+    if (hasAccounts) return say('ACCOUNTS is already loaded. Try: SELECT * FROM ACCOUNTS LIMIT 5;');
     const made = await ask({ type: 'sql', sql: 'CREATE TABLE ACCOUNTS (ID INT PRIMARY KEY, NAME VARCHAR(64), BALANCE INT);' });
     if (made.killed) return;
     if (made.error) return say(made.error, 'err');
@@ -192,7 +194,7 @@ async function run(raw) {
 }
 function chips() {
     const list = !module ? [] : dead ? ['flexql'] : busy ? ['kill -9 flexql'] : [
-        ...(hasAccounts ? ['SELECT * FROM ACCOUNTS WHERE ID = 777777;', 'kill -9 flexql'] : ['load 1000000', 'kill -9 flexql']),
+        ...(hasAccounts ? [`SELECT * FROM ACCOUNTS WHERE ID = ${tryId};`, 'kill -9 flexql'] : ['load 1000000', 'kill -9 flexql']),
         'SELECT * FROM ME;', 'SELECT PROJECTS.NAME, TOOLS.TOOL FROM PROJECTS INNER JOIN TOOLS ON PROJECTS.ID = TOOLS.PROJECT_ID ORDER BY TOOLS.TOOL;', 'help'];
     $('chips').replaceChildren(...list.map((c, i) => {
         const b = el('button', i === 0 ? 'hot' : '', c.length > 60 ? 'JOIN projects with their tools' : c === 'flexql' ? 'flexql (start it again)' : c);

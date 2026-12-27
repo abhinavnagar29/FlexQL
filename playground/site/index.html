@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlexQL, a database you can kill. Abhinav Nagar</title>
+<meta name="description" content="My C++17 SQL engine, running in your browser. Query it, load a million rows, kill it, and watch it rebuild from its log.">
+<meta property="og:title" content="FlexQL, a database you can kill">
+<meta property="og:description" content="A C++17 SQL engine by Abhinav Nagar, running in your browser. Load a million rows, kill it, and watch it rebuild from its log.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://abhinavnagar29.github.io/flexql/">
+<meta property="og:image" content="https://abhinavnagar29.github.io/flexql/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://abhinavnagar29.github.io/flexql/">
+<meta name="theme-color" content="#15141b">
+<link rel="icon" href="favicon.svg">
+<link rel="preload" href="mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>FlexQL <span>a database you can kill</span></h1>
+  <nav><a href="https://abhinavnagar29.github.io">Abhinav Nagar</a><a href="https://github.com/abhinavnagar29/FlexQL">Source</a></nav>
+</header>
+<main>
+  <section class="term" aria-label="Terminal">
+    <div id="out" role="log" aria-live="polite" tabindex="0"></div>
+    <form id="form"><label for="in" id="prompt">flexql&gt;</label><input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Type SQL or a command"></form>
+    <div id="chips"></div>
+  </section>
+  <aside>
+    <section id="mem"><h2>Memory <span id="state">starting</span></h2><div id="tables"></div></section>
+    <section id="disk"><h2>Disk <span id="size">0 bytes</span></h2><p>flexql.wal, the last things written</p><pre id="hex"></pre></section>
+  </aside>
+</main>
+<noscript>This page runs a real database in your browser, so it needs JavaScript. The code is at github.com/abhinavnagar29/FlexQL.</noscript>
+</body>
+</html>

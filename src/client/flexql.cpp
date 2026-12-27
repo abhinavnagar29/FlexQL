@@ -98,8 +98,9 @@ struct Scanner {
         }
         return ident();
     }
+    bool at_end(){ ws(); return p>=e || *p==';' || *p=='\0'; }
     Slice quoted(){ ws(); if(p>=e||*p!='\'') return {}; ++p; const char* s=p; while(p<e && *p!='\'') ++p; Slice r{s,(size_t)(p-s)}; if(p<e&&*p=='\'') ++p; return r; }
-    Slice token(){ ws(); const char* s=p; while(p<e && !std::isspace((unsigned char)*p) && *p!=',' && *p!=')' && *p!=';') ++p; return {s,(size_t)(p-s)}; }
+    Slice token(){ ws(); if(p<e && *p=='\'') return quoted(); const char* s=p; while(p<e && !std::isspace((unsigned char)*p) && *p!=',' && *p!=')' && *p!=';') ++p; return {s,(size_t)(p-s)}; }
 };
 
 struct StringPool {
@@ -473,6 +474,7 @@ static bool try_fast_insert_shape(Engine& eng, const char* sql, char** errmsg){
 
     ++p;
     skip_ws(p, e);
+    if(p < e && *p == ',') return false; // more rows follow: the general parser takes them all
     if(p < e && *p == ';'){
         ++p;
         skip_ws(p, e);
@@ -608,6 +610,26 @@ static int emit_cb_rowstring(int(*cb)(void*,int,char**,char**),void* arg,char* l
 
 static FX_NOINLINE FX_COLD int exec_join(Engine& eng,const char* sql,int(*cb)(void*,int,char**,char**),void* arg,char** errmsg);
 
+// LIMIT n: stands in front of the caller's callback and stops the scan after n rows.
+struct Limit { int(*cb)(void*,int,char**,char**)=nullptr; void* arg=nullptr; double left=0; };
+static int limit_cb(void* p,int n,char** vals,char** cols){
+    Limit* l=(Limit*)p;
+    const int rc = l->cb ? l->cb(l->arg,n,vals,cols) : 0;
+    return (--l->left <= 0) ? 1 : rc;
+}
+// Reads what may follow WHERE and ORDER BY. 0: run the query, 1: no rows wanted, 2: error.
+static int parse_tail(Scanner& sc, Limit& l, int(*&cb)(void*,int,char**,char**), void*& arg, char** errmsg){
+    if(sc.kw("LIMIT")){
+        double n=0;
+        if(!parse_num(sc.p,sc.e,n) || n<0 || n!=std::floor(n)){ if(errmsg)*errmsg=dupmsg("bad number"); return 2; }
+        l.cb=cb; l.arg=arg; l.left=n;
+        cb=limit_cb; arg=&l;
+        if(sc.at_end() && n==0) return 1;
+    }
+    if(!sc.at_end()){ if(errmsg)*errmsg=dupmsg("unsupported: one condition per WHERE, then ORDER BY, then LIMIT"); return 2; }
+    return 0;
+}
+
 static int emit_cb_columns(const Table* t, const uint8_t* row, const std::vector<int>& proj,
                            int(*cb)(void*,int,char**,char**), void* arg){
     if(!cb) return 0;
@@ -684,7 +706,7 @@ static bool parse_create(Engine& eng,const char* sql,char** errmsg){
     return true;
 }
 
-static bool parse_delete(Engine& eng,const char* sql,char** errmsg){ Scanner sc(sql); if(!sc.kw("DELETE")||!sc.kw("FROM")){ if(errmsg)*errmsg=dupmsg("parse error"); return true; } Slice tn=sc.ident_or_dquote(); Table* t=eng.get(tn.sv()); if(!t){ if(errmsg)*errmsg=dupmsg("missing table"); return true; } t->clear_rows(); return true; }
+static bool parse_delete(Engine& eng,const char* sql,char** errmsg){ Scanner sc(sql); if(!sc.kw("DELETE")||!sc.kw("FROM")){ if(errmsg)*errmsg=dupmsg("parse error"); return true; } Slice tn=sc.ident_or_dquote(); if(!sc.at_end()){ if(errmsg)*errmsg=dupmsg("unsupported: DELETE clears a whole table, it takes no WHERE"); return true; } Table* t=eng.get(tn.sv()); if(!t){ if(errmsg)*errmsg=dupmsg("missing table"); return true; } t->clear_rows(); return true; }
 
 static int exec_show(Engine& eng, const char* sql, int(*cb)(void*,int,char**,char**), void* arg, char** errmsg){
     (void)sql;
@@ -1031,6 +1053,7 @@ static FX_NOINLINE FX_COLD int exec_select_single(Engine& eng,const char* sql,in
                 int ci=col_index(t,b.sv()); if(ci<0){ if(errmsg){ std::string em="unknown column: "; em+=upper_sv(b.sv()); *errmsg=dupmsg(em.c_str()); } return FLEXQL_ERROR; }
                 ord.has=true; ord.col=ci; if(sc.kw("DESC")) ord.desc=true; else sc.kw("ASC");
             }
+            Limit limit; if(int end=parse_tail(sc,limit,cb,arg,errmsg)) return end==1?FLEXQL_OK:FLEXQL_ERROR;
             const double now = (t->expiry_idx >= 0) ? now_epoch() : 0.0;
             if(cond.has && cond.col==t->pk_idx && cond.op=="="){
                 t->build_pk();
@@ -1142,6 +1165,7 @@ static FX_NOINLINE FX_COLD int exec_select_single(Engine& eng,const char* sql,in
         if(t->cols[ci].is_num){ if(!parse_num(sc.p,sc.e,cond.num)){ if(errmsg)*errmsg=dupmsg("bad number"); return FLEXQL_ERROR; } cond.is_num=true; } else { Slice sv=(*sc.p=='\'')?sc.quoted():sc.token(); cond.str.assign(sv.p,sv.n); }
     }
     if(sc.kw("ORDER")){ if(!sc.kw("BY")){ if(errmsg)*errmsg=dupmsg("parse error"); return FLEXQL_ERROR; } Slice a=sc.ident_or_dquote(); if(a.empty()){ if(errmsg)*errmsg=dupmsg("parse error"); return FLEXQL_ERROR; } Slice b{}; if(sc.consume('.')) b=sc.ident_or_dquote(); else b=a; int ci=col_index(t,b.sv()); if(ci<0){ if(errmsg)*errmsg=dupmsg("unknown column"); return FLEXQL_ERROR; } ord.has=true; ord.col=ci; if(sc.kw("DESC")) ord.desc=true; else sc.kw("ASC"); }
+    Limit limit; if(int end=parse_tail(sc,limit,cb,arg,errmsg)) return end==1?FLEXQL_OK:FLEXQL_ERROR;
     const double now = (t->expiry_idx >= 0) ? now_epoch() : 0.0;
 
     if(cond.has && cond.col==t->pk_idx && cond.op=="="){
@@ -1258,10 +1282,13 @@ static FX_NOINLINE FX_COLD int exec_join(Engine& eng,const char* sql,int(*cb)(vo
         return false;
     };
     if(!assign_side(t1,c1) || !assign_side(t2,c2) || a_col<0 || b_col<0){ if(errmsg){ std::string em="unknown column"; *errmsg=dupmsg(em.c_str()); } return FLEXQL_ERROR; }
-    const bool join_eq = (join_op == "=");
+    // Rows are compared as A op B, so "ON B.x < A.y" has to become A.y > B.x.
+    if(ieq(t1.sv(),B->name_up) && join_op!="=") join_op[0] = (join_op[0]=='<') ? '>' : '<';
+    const bool join_eq = (join_op == "=") && A->cols[a_col].is_num && B->cols[b_col].is_num; // text keys take the comparing loop
     bool where_on_B=false; Condition cond; OrderBy ord;
     if(sc.kw("WHERE")){ Slice wa=sc.ident_or_dquote(); if(wa.empty()){ if(errmsg)*errmsg=dupmsg("parse error"); return FLEXQL_ERROR; } Slice wb{}; Table* WT=A; if(sc.consume('.')){ wb=sc.ident_or_dquote(); WT=(ieq(wa.sv(),B->name_up)?B:A); } else wb=wa; int ci=col_index(WT,wb.sv()); if(ci<0){ if(errmsg)*errmsg=dupmsg("unknown column"); return FLEXQL_ERROR; } where_on_B=(WT==B); cond.col=ci; sc.ws(); if(sc.p+1<sc.e&&sc.p[0]=='>'&&sc.p[1]=='='){ cond.op=">="; sc.p+=2; } else if(sc.p+1<sc.e&&sc.p[0]=='<'&&sc.p[1]=='='){ cond.op="<="; sc.p+=2; } else if(sc.p<sc.e&&(*sc.p=='='||*sc.p=='>'||*sc.p=='<')){ cond.op.assign(1,*sc.p); ++sc.p; } else { if(errmsg)*errmsg=dupmsg("parse error"); return FLEXQL_ERROR; } if(WT->cols[ci].is_num){ if(!parse_num(sc.p,sc.e,cond.num)){ if(errmsg)*errmsg=dupmsg("bad number"); return FLEXQL_ERROR; } cond.is_num=true; } else { Slice sv=(*sc.p=='\'')?sc.quoted():sc.token(); cond.str.assign(sv.p,sv.n);} cond.has=true; }
     if(sc.kw("ORDER")){ if(!sc.kw("BY")){ if(errmsg)*errmsg=dupmsg("parse error"); return FLEXQL_ERROR; } Slice oa=sc.ident_or_dquote(); if(oa.empty()){ if(errmsg)*errmsg=dupmsg("parse error"); return FLEXQL_ERROR; } Slice ob{}; Table* OT=A; if(sc.consume('.')){ ob=sc.ident_or_dquote(); OT=(ieq(oa.sv(),B->name_up)?B:A); } else ob=oa; int ci=col_index(OT,ob.sv()); if(ci<0){ if(errmsg)*errmsg=dupmsg("unknown column"); return FLEXQL_ERROR; } ord.has=true; ord.col=ci + (OT==B?(int)A->cols.size():0); if(sc.kw("DESC")) ord.desc=true; else sc.kw("ASC"); }
+    Limit limit; if(int end=parse_tail(sc,limit,cb,arg,errmsg)) return end==1?FLEXQL_OK:FLEXQL_ERROR;
     std::vector<std::pair<const Table*,int>> proj; if(star){ for(int i=0;i<(int)A->cols.size();++i) proj.push_back({A,i}); for(int i=0;i<(int)B->cols.size();++i) proj.push_back({B,i}); } else { for(auto& q:pq){ Table* T=q.table.empty()||q.table==A->name_up?A:B; int ci=col_index(T,q.col); if(ci<0){ if(errmsg){ std::string em="unknown column: "; em+=q.col; *errmsg=dupmsg(em.c_str()); } return FLEXQL_ERROR; } proj.push_back({T,ci}); } }
     const double nowA = (A->expiry_idx >= 0) ? now_epoch() : 0.0;
     const double nowB = (B->expiry_idx >= 0) ? now_epoch() : 0.0;
@@ -1484,34 +1511,6 @@ static FX_NOINLINE FX_COLD int exec_join(Engine& eng,const char* sql,int(*cb)(vo
         return FLEXQL_OK;
     }
 
-    // ORDER BY requires materialization
-    for(uint32_t i=0;i<A->row_count;++i){
-        if(i + JPREF < A->row_count) __builtin_prefetch(A->row_ptr(i + JPREF), 0, 1);
-        const uint8_t* ra=A->row_ptr(i);
-        if(!row_visible_at(A,ra,nowA)) continue;
-        if(cond.has && !where_on_B){
-            bool ok=true;
-            const Table* WT=A;
-            const uint8_t* row=ra;
-            if(WT->cols[cond.col].is_num){ double v; std::memcpy(&v,row+WT->cols[cond.col].off,8); ok=match_num(v,cond.op,cond.num); }
-            else { uint32_t off; std::memcpy(&off,row+WT->cols[cond.col].off,4); ok=match_str(WT->pool.get(off),cond.op,cond.str); }
-            if(!ok) continue;
-        }
-        uint64_t bits; std::memcpy(&bits, ra + A->cols[a_col].off, 8);
-        for(uint32_t j=map.head(bits); j!=UINT32_MAX; j=map.next[j]){
-            const uint8_t* rb=B->row_ptr(j);
-            if(!row_visible_at(B,rb,nowB)) continue;
-            if(cond.has && where_on_B){
-                bool ok=true;
-                const Table* WT=B;
-                const uint8_t* row=rb;
-                if(WT->cols[cond.col].is_num){ double v; std::memcpy(&v,row+WT->cols[cond.col].off,8); ok=match_num(v,cond.op,cond.num); }
-                else { uint32_t off; std::memcpy(&off,row+WT->cols[cond.col].off,4); ok=match_str(WT->pool.get(off),cond.op,cond.str); }
-                if(!ok) continue;
-            }
-            tl_pairs.emplace_back(i,j);
-        }
-    }
     // existing ORDER BY sort + emit using tl_pairs
     for(auto pr:tl_pairs){
         char* line=emit_join(pr.first,pr.second);

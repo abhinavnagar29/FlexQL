@@ -3,6 +3,12 @@
 
 Embedded SQL engine (CREATE / INSERT / SELECT / WHERE / INNER JOIN) with **disk persistence by default** (WAL + optional snapshot checkpoint) and **automatic client–server networking**.
 
+## Try it in your browser
+
+**[abhinavnagar29.github.io/flexql](https://abhinavnagar29.github.io/flexql/)** runs this engine in a browser tab, compiled to WebAssembly. Load a million rows, `kill -9` it halfway through, start it again and see which rows the log brings back.
+
+The code is in `playground/`. `wasm/build.sh` compiles the engine, `node test.mjs` checks answers, bad input and crash recovery, and `node fuzz.mjs` runs thousands of random queries and compares every answer with SQLite.
+
 ## Quick build
 
 ```bash

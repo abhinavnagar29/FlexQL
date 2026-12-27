@@ -1,0 +1,6 @@
+// The page runs the engine on one thread, so a lock has nothing to guard against.
+#pragma once
+#include_next <mutex>
+namespace std {
+struct mutex { void lock() {} void unlock() {} bool try_lock() { return true; } };
+}

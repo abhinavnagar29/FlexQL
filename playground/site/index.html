@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FlexQL, a database you can kill. Abhinav Nagar</title>
-<meta name="description" content="My C++17 SQL engine, running in your browser. Query it, load a million rows, kill it, and watch it rebuild from its log.">
+<title>Abhinav Nagar, inside FlexQL, a database you can kill</title>
+<meta name="description" content="Browse my projects, history and skills inside a C++17 SQL engine I wrote, running in your browser. Then kill it and watch it rebuild from its log.">
 <meta property="og:title" content="FlexQL, a database you can kill">
 <meta property="og:description" content="A C++17 SQL engine by Abhinav Nagar, running in your browser. Load a million rows, kill it, and watch it rebuild from its log.">
 <meta property="og:type" content="website">
@@ -20,9 +20,12 @@
 </head>
 <body>
 <header>
-  <h1>FlexQL <span>a database you can kill</span></h1>
-  <nav><a href="https://abhinavnagar29.github.io">Abhinav Nagar</a><a href="https://github.com/abhinavnagar29/FlexQL">Source</a></nav>
+  <h1>Abhinav Nagar <span>inside FlexQL, a database I wrote</span></h1>
+  <nav aria-label="Elsewhere"><a href="https://abhinavnagar29.github.io">Portfolio</a><a href="https://github.com/abhinavnagar29">GitHub</a><a href="https://www.linkedin.com/in/abhinav-nagar-4426a7200">LinkedIn</a><a href="https://abhinavnagar29.github.io/Abhinav_Nagar_Resume.pdf">Résumé</a></nav>
 </header>
+<div id="views" role="group" aria-label="Browse">
+  <button type="button" data-view="about" disabled>About me</button><button type="button" data-view="projects" disabled>Projects</button><button type="button" data-view="history" disabled>History</button><button type="button" data-view="skills" disabled>Skills</button><button type="button" data-view="demo" class="demo" disabled>Kill <span class="wide">the database</span><span class="slim">it</span></button>
+</div>
 <main>
   <section class="term" aria-label="Terminal">
     <div id="out" role="log" aria-live="polite" tabindex="0"></div>

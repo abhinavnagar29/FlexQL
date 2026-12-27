@@ -1,29 +1,9 @@
+import { GH, HOME, projects, seed } from './data.js';
+
 const $ = (id) => document.getElementById(id);
-const GH = 'https://github.com/abhinavnagar29';
 const num = (n) => Number(n).toLocaleString('en-US');
 const time = (ms) => (ms < 0.1 ? 'under 0.1 ms' : ms < 10 ? `${ms.toFixed(1)} ms` : ms < 1000 ? `${ms.toFixed(0)} ms` : `${(ms / 1000).toFixed(2)} s`);
 const size = (n) => (n < 1024 ? `${n} bytes` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
-
-const projects = [
-    ['FlexQL', 'C++17', '1.85 million rows inserted per second', 'FlexQL'],
-    ['OmniStream', 'Postgres, pgvector', 'vector search made 17x faster', 'OmniStream'],
-    ['LinkVault', 'Node, Postgres', '100 people race for 9 views, 9 get in', 'Linkvault'],
-    ['Lazy Planner', 'LangGraph, FastAPI', '1 function can change your calendar', 'LazyPlanner'],
-    ['IndicLens', 'Python', '4,869 questions on India, put to AI models', 'IndicLens'],
-    ['SimNet', 'Python', '19.3% lower latency from caching', 'SimNet'],
-    ['SyncText', 'C++17', 'many editors, one document, no locks', 'SyncText'],
-    ['MyTerm', 'C, X11', 'a terminal and shell with pipes and job control', 'MyTerm-Custom-Linux-Terminal-Emulator'],
-    ['NewsGauge', 'PyTorch', '81.1% F1 at spotting fake news', 'NewsGauge'],
-    ['DermaSense', 'PyTorch', 'right condition in its top 3, 90.4% of the time', 'DermaSense'],
-];
-const seed = [
-    'CREATE TABLE ME (NAME VARCHAR(64), DOES VARCHAR(64), STUDIES VARCHAR(64), GRADUATES INT);',
-    "INSERT INTO ME VALUES ('Abhinav Nagar', 'databases, backend systems, applied ML', 'M.Tech CSE, IIT Kharagpur', 2027);",
-    'CREATE TABLE PROJECTS (ID INT PRIMARY KEY, NAME VARCHAR(64), RESULT VARCHAR(64));',
-    `INSERT INTO PROJECTS VALUES ${projects.map(([n, , r], i) => `(${i + 1}, '${n}', '${r}')`).join(', ')};`,
-    'CREATE TABLE TOOLS (PROJECT_ID INT, TOOL VARCHAR(64));',
-    `INSERT INTO TOOLS VALUES ${projects.flatMap(([, t], i) => t.split(', ').map((x) => `(${i + 1}, '${x}')`)).join(', ')};`,
-];
 
 const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
 const out = $('out');
@@ -33,8 +13,9 @@ function print(...nodes) {
     while (out.children.length > 300) out.firstChild.remove();
     if (stick) out.scrollTop = out.scrollHeight;
 }
+const topOf = (node) => { if (out.scrollHeight - node.offsetTop > out.clientHeight) out.scrollTop = node.offsetTop - 14; };
 const say = (text, cls = 'dim') => { const n = el('div', cls, text); print(n); return n; };
-const echo = (text, prompt = dead ? '$' : 'flexql>') => { print(el('div', 'cmd', el('b', '', prompt), ` ${text.length > 400 ? `${text.slice(0, 400)}...` : text}`)); out.scrollTop = out.scrollHeight; };
+const echo = (text, prompt = dead ? '$' : 'flexql>') => { const n = el('div', 'cmd', el('b', '', prompt), ` ${text.length > 400 ? `${text.slice(0, 400)}...` : text}`); print(n); out.scrollTop = out.scrollHeight; return n; };
 
 // ---- the process, and the disk that outlives it
 let worker, module, waiting, dead = true, busy = false, nextId = 0, hasAccounts = false, tryId = 0;
@@ -107,8 +88,15 @@ function kill() {
 }
 
 // ---- commands
+const link = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+const card = (name, text = name) => { const b = el('button', 'name', text); b.type = 'button'; b.onclick = () => run(`open ${name}`); return b; };
+const named = new RegExp(`(${projects.map((p) => p.name).join('|')})`);
+const cell = (value) => value.split(named).map((part) => (projects.some((p) => p.name === part) ? card(part) : part)); // project names open their card
 function table(r) {
-    const body = el('tbody', '', ...r.rows.slice(0, 15).map((row) => el('tr', '', ...row.map((v) => el('td', /^-?[\d.]+$/.test(v) ? 'n' : '', v)))));
+    if (r.rows.length === 1 && r.columns.length > 3) {
+        return el('dl', '', ...r.columns.flatMap((c, i) => (c === 'ID' ? [] : [el('dt', '', c), el('dd', '', r.rows[0][i])])));
+    }
+    const body = el('tbody', '', ...r.rows.slice(0, 15).map((row) => el('tr', '', ...row.map((v) => el('td', '', ...cell(v))))));
     return el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...r.columns.map((c) => el('th', '', c)))), body));
 }
 async function sql(text) {
@@ -144,12 +132,16 @@ async function boot() {
     const a = r.tables.find((t) => t.name === 'ACCOUNTS');
     if (a?.rows) { const q = `SELECT * FROM ACCOUNTS WHERE ID = ${a.rows};`; say('The last row that reached the log before it died:'); echo(q); await sql(q); if (!dead) say('That lookup also had to rebuild the index. Run another one now and compare the time.'); }
 }
-function open(text) {
+async function open(text) {
     const want = text.replace(/^open\s*/i, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const p = want && projects.find(([n]) => n.toLowerCase().replace(' ', '').startsWith(want));
-    if (!p) return say(`Which one? ${projects.map(([n]) => n).join(', ')}`);
-    const a = el('a', '', `${GH}/${p[3]}`); a.href = `${GH}/${p[3]}`; a.target = '_blank'; a.rel = 'noopener';
-    print(el('div', '', a));
+    const p = want && projects.find(({ name }) => name.toLowerCase().replace(' ', '').startsWith(want));
+    if (!p) return say(`Which one? ${projects.map(({ name }) => name).join(', ')}`);
+    const links = el('div', 'links', link('Read the full story', `${HOME}/work/${p.slug}/`), link('See the code', `${GH}/${p.repo}`));
+    if (p.live) links.append(link('Try it live', p.live));
+    const next = projects[(projects.indexOf(p) + 1) % projects.length].name;
+    links.append(card(next, `Next: ${next}`));
+    if (!dead) { const q = `SELECT * FROM PROJECTS WHERE NAME = '${p.name}';`; echo(q); await sql(q); }
+    print(links);
 }
 function help() {
     print(el('div', 'scroll', el('table', '', el('tbody', '', ...[
@@ -158,18 +150,56 @@ function help() {
         ['load 1000000', 'store a million rows'],
         ['kill -9 flexql', 'kill the database, even in the middle of something'],
         ['flexql', 'start it again from its log'],
-        ['open linkvault', 'link to a project'],
+        ['about, projects, history, skills', 'learn about me'],
+        ['open linkvault', 'one project: its story, code and demo'],
+        ['demo', 'load a million rows, kill it, bring it back'],
         ['clear', 'clear the screen'],
     ].map(([a, b]) => el('tr', '', el('td', '', a), el('td', 'dim', b)))))));
 }
 
-async function run(raw) {
+const views = {
+    about: 'SELECT * FROM ME;',
+    projects: 'SELECT NAME, RESULT FROM PROJECTS;',
+    history: 'SELECT YEARS, WHAT FROM HISTORY;',
+    skills: 'SELECT * FROM SKILLS;',
+};
+const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+let demoing = 0, visits = 0, visited = false;
+async function demo() {
+    const mine = ++demoing;
+    for (const [step, wait] of [...(hasAccounts ? [] : [['load 1000000', 1200]]), ['kill -9 flexql', 1600], ['flexql', 0]]) {
+        await run(step, mine);
+        await pause(wait);
+        if (demoing !== mine) return;
+    }
+}
+async function visit(name) {
+    const mine = ++visits;
+    if (busy) { // let the current step finish, then the last click wins
+        demoing++;
+        for (let i = 0; busy && i < 100; i++) await pause(50);
+        if (visits !== mine) return;
+        if (busy) { say('It is still busy. kill -9 flexql stops it.', 'warn'); return; }
+    }
+    if (dead) await run('flexql');
+    mark(name);
+    if (name === 'demo') return demo();
+    if (visited) out.replaceChildren(); // each view starts on a clean screen
+    visited = true;
+    await run(views[name]);
+    if (name === 'projects' || name === 'history') say('Click a project to open it.');
+}
+const mark = (name) => { for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', String(b.dataset.view === name)); };
+
+async function run(raw, step) {
+    if (!step) demoing++; // typing or clicking anything stops the guided demo
     const text = raw.trim();
     if (!text) return;
     const word = text.toLowerCase().replace(/;$/, '').replace(/\s+/g, ' ');
     const isKill = /^(kill|pkill)\b/.test(word);
+    if (!busy && !isKill && (views[word] || word === 'demo')) return visit(word);
     if (busy && !isKill) { say('It is still busy. kill -9 flexql stops it.', 'warn'); return; }
-    echo(text, isKill ? '$' : undefined);
+    const asked = echo(text, isKill ? '$' : undefined);
     if (isKill) {
         if (dead) return say('No such process. It is already dead.');
         kill();
@@ -180,22 +210,23 @@ async function run(raw) {
     try {
         if (word === 'clear' || word === 'cls') out.replaceChildren();
         else if (word === 'help' || word === '?') help();
-        else if (/^open\b/.test(word)) open(text);
+        else if (/^open\b/.test(word)) await open(text);
         else if (/^(flexql|\.\/flexql|start|restart)$/.test(word)) { if (dead) await boot(); else say('Already running.'); }
         else if (dead) say('Connection refused: the database is dead. Type flexql to start it again.', 'err');
         else if (/^load\b/.test(word)) await load(word);
         else if (/^(exit|quit)$/.test(word)) say('There is no clean exit here. Try kill -9 flexql.');
         else if (/^(select|insert|create|delete|show|describe|desc|update|drop|alter|--)\b/.test(word)) await sql(text);
         else if (word === 'ls') { echo('SHOW TABLES;'); await sql('SHOW TABLES;'); }
-        else if (word === 'whoami') { echo('SELECT * FROM ME;'); await sql('SELECT * FROM ME;'); }
+        else if (word === 'whoami') { echo(views.about); await sql(views.about); }
         else say(`I don't know "${text.slice(0, 40)}". Type help, or any SQL.`, 'err');
     } catch (e) { say(`Something broke: ${e.message}`, 'err'); }
     busy = false; chips();
+    topOf(asked);
 }
 function chips() {
     const list = !module ? [] : dead ? ['flexql'] : busy ? ['kill -9 flexql'] : [
         ...(hasAccounts ? [`SELECT * FROM ACCOUNTS WHERE ID = ${tryId};`, 'kill -9 flexql'] : ['load 1000000', 'kill -9 flexql']),
-        'SELECT * FROM ME;', 'SELECT PROJECTS.NAME, TOOLS.TOOL FROM PROJECTS INNER JOIN TOOLS ON PROJECTS.ID = TOOLS.PROJECT_ID ORDER BY TOOLS.TOOL;', 'help'];
+        'SELECT PROJECTS.NAME, TOOLS.TOOL FROM PROJECTS INNER JOIN TOOLS ON PROJECTS.ID = TOOLS.PROJECT_ID ORDER BY TOOLS.TOOL;', 'help'];
     $('chips').replaceChildren(...list.map((c, i) => {
         const b = el('button', i === 0 ? 'hot' : '', c.length > 60 ? 'JOIN projects with their tools' : c === 'flexql' ? 'flexql (start it again)' : c);
         b.type = 'button'; b.onclick = () => run(c); return b;
@@ -204,6 +235,7 @@ function chips() {
 }
 
 const past = []; let back = 0;
+for (const b of document.querySelectorAll('#views button')) b.onclick = () => visit(b.dataset.view);
 $('form').onsubmit = (e) => { e.preventDefault(); const v = $('in').value; $('in').value = ''; if (v.trim()) past.push(v); back = past.length; run(v); };
 $('in').onkeydown = (e) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); back = Math.max(0, Math.min(past.length, back + (e.key === 'ArrowUp' ? -1 : 1))); $('in').value = past[back] ?? ''; }
@@ -220,8 +252,12 @@ out.onclick = () => { if (!String(getSelection()) && matchMedia('(pointer:fine)'
         module = await WebAssembly.compile(bytes);
         await start();
         for (const s of seed) { const r = await ask({ type: 'sql', sql: s }); if (r.error || r.crashed) throw new Error(r.error ?? r.crashed); }
-        hello.textContent = `I wrote this database in C++17. It is ${size(bytes.byteLength)}, and it is running in this tab, not on a server. My projects are in it.`;
-        await run('SELECT NAME, RESULT FROM PROJECTS;');
+        hello.textContent = `My projects, history and skills are tables in a database I wrote in C++17. It is ${size(bytes.byteLength)} and it runs in this tab, not on a server. Use the buttons above, or type your own SQL.`;
+        for (const b of document.querySelectorAll('#views button')) b.disabled = false;
+        const want = location.hash.slice(1).toLowerCase();
+        if (views[want] || want === 'demo') await visit(want);
+        else if (projects.some((p) => p.slug === want)) { mark('projects'); await run(`open ${want}`); }
+        else await visit('projects');
         if (matchMedia('(pointer:fine)').matches) $('in').focus();
     } catch (e) {
         kill(); $('chips').replaceChildren();

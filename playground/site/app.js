@@ -150,7 +150,7 @@ function help() {
         ['load 1000000', 'store a million rows'],
         ['kill -9 flexql', 'kill the database, even in the middle of something'],
         ['flexql', 'start it again from its log'],
-        ['about, projects, history, skills', 'learn about me'],
+        ['about, projects, skills', 'learn about me'],
         ['open linkvault', 'one project: its story, code and demo'],
         ['demo', 'load a million rows, kill it, bring it back'],
         ['clear', 'clear the screen'],
@@ -160,7 +160,6 @@ function help() {
 const views = {
     about: 'SELECT * FROM ME;',
     projects: 'SELECT NAME, RESULT FROM PROJECTS;',
-    history: 'SELECT YEARS, WHAT FROM HISTORY;',
     skills: 'SELECT * FROM SKILLS;',
 };
 const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -253,7 +252,7 @@ out.onclick = () => { if (!String(getSelection()) && matchMedia('(pointer:fine)'
         module = await WebAssembly.compile(bytes);
         await start();
         for (const s of seed) { const r = await ask({ type: 'sql', sql: s }); if (r.error || r.crashed) throw new Error(r.error ?? r.crashed); }
-        hello.textContent = `My projects, history and skills are tables in a database I wrote in C++17. It is ${size(bytes.byteLength)} and it runs in this tab, not on a server. Use the buttons above, or type your own SQL.`;
+        hello.textContent = `My projects and skills are tables in a database I wrote in C++17. It is ${size(bytes.byteLength)} and it runs in this tab, not on a server. Use the buttons above, or type your own SQL.`;
         for (const b of document.querySelectorAll('#views button')) b.disabled = false;
         const want = location.hash.slice(1).toLowerCase();
         if (views[want] || want === 'demo') await visit(want);

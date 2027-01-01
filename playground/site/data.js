@@ -6,6 +6,8 @@ export const LINKEDIN = 'https://www.linkedin.com/in/abhinav-nagar-4426a7200';
 export const projects = [
     { name: 'FlexQL', slug: 'flexql', repo: 'FlexQL', built: 'Feb to Mar 2026', tools: 'C++17, POSIX sockets, write-ahead log',
         what: 'A SQL database engine with its own wire protocol and write-ahead log. You are using it now.', result: '1.85 million rows inserted per second' },
+    { name: 'Kaven', slug: 'kaven', repo: 'kaven', built: 'Dec 2026 to now', tools: 'Python, C, C++, FastAPI, PostgreSQL, llama.cpp',
+        what: 'A local-first AI agent with its own execution loop, Linux sandbox, evaluation harness and C++ inference engine.', result: 'agent task success raised from 53% to 83%' },
     { name: 'OmniStream', slug: 'omnistream', repo: 'OmniStream', built: 'Apr to May 2026', tools: 'Node.js, PostgreSQL, pgvector, Redis Streams, LightGBM',
         what: 'A recommender across five kinds of content. It retrains itself, and rolls back if the new model ranks worse.', result: 'vector search made 17x faster' },
     { name: 'LinkVault', slug: 'linkvault', repo: 'Linkvault', built: 'Jan to Feb 2026, version 2 in Dec 2026', tools: 'React, Node.js, PostgreSQL, Google OAuth', live: 'https://linkvault-alpha.vercel.app',
@@ -29,6 +31,7 @@ export const projects = [
 // What I can do, and the project that proves it. The profile's recording shows this table.
 export const can = [
     ['build a database engine', 'FlexQL, 1.85 million rows inserted per second'],
+    ['build an AI agent', 'Kaven, task success raised from 53% to 83%'],
     ['stop race conditions', 'LinkVault, 100 people race for 9 views, 9 get in'],
     ['make search fast', 'OmniStream, vector search made 17x faster'],
     ['keep an AI agent safe', 'Lazy Planner, 1 function can change a calendar'],
@@ -39,28 +42,13 @@ export const can = [
     ['write a shell in C', 'MyTerm, down to fork, exec and pipes'],
 ];
 
-const history = [
-    ['Jan 2027', 'Teaching assistant for Agentic AI at IIT Kharagpur, starting'],
-    ['Dec 2026', 'LinkVault version 2 goes live'],
-    ['Aug to Nov 2026', 'Teaching assistant, Programming and Data Structures Lab, 100+ students'],
-    ['Jun to Jul 2026', 'DermaSense'],
-    ['May 2026 to now', 'IndicLens, my M.Tech thesis with Prof. Ritesh Sarkhel'],
-    ['Apr to May 2026', 'OmniStream'],
-    ['Mar to Apr 2026', 'SimNet and NewsGauge'],
-    ['Feb to Mar 2026', 'FlexQL and Lazy Planner'],
-    ['Jan to Feb 2026', 'LinkVault'],
-    ['Oct to Nov 2025', 'SyncText'],
-    ['Sep to Oct 2025', 'MyTerm'],
-    ['2025', 'M.Tech in Computer Science begins at IIT Kharagpur'],
-    ['2020 to 2024', 'B.Tech in Computer Science at Acropolis Institute, Indore'],
-];
 const skills = [
     ['Languages', 'C++, C, Python, JavaScript, SQL', 'FlexQL, MyTerm, IndicLens'],
     ['Systems', 'sockets, multithreading, POSIX IPC, lock-free structures', 'FlexQL, SyncText, MyTerm'],
     ['Databases', 'PostgreSQL, pgvector, Redis, SQLite, indexing, recovery', 'FlexQL, OmniStream, LinkVault'],
     ['Backend', 'Node.js, Express, FastAPI, React, Redis Streams, OAuth', 'OmniStream, LinkVault, Lazy Planner'],
     ['Machine learning', 'PyTorch, Transformers, LightGBM, two-tower retrieval', 'NewsGauge, DermaSense, OmniStream'],
-    ['LLM engineering', 'vLLM, LangGraph, LLM evaluation, RAG', 'IndicLens, Lazy Planner, LinkVault'],
+    ['LLM engineering', 'vLLM, LangGraph, LLM evaluation, RAG', 'Kaven, IndicLens, Lazy Planner, LinkVault'],
     ['Networking', 'TCP, Unix sockets, NDN, SDN, caching', 'SimNet, FlexQL'],
 ];
 
@@ -72,8 +60,6 @@ export const seed = [
     `INSERT INTO ABHINAV VALUES ${rows(can)};`,
     'CREATE TABLE PROJECTS (ID INT PRIMARY KEY, NAME VARCHAR(32), RESULT VARCHAR(64), WHAT VARCHAR(160), BUILT VARCHAR(64), TOOLS VARCHAR(96));',
     `INSERT INTO PROJECTS VALUES ${rows(projects.map((p, i) => [i + 1, p.name, p.result, p.what, p.built, p.tools]))};`,
-    'CREATE TABLE HISTORY (ID INT PRIMARY KEY, YEARS VARCHAR(32), WHAT VARCHAR(128));',
-    `INSERT INTO HISTORY VALUES ${rows(history.map((h, i) => [i + 1, ...h]))};`,
     'CREATE TABLE SKILLS (AREA VARCHAR(32), SKILLS VARCHAR(96), USED_IN VARCHAR(64));',
     `INSERT INTO SKILLS VALUES ${rows(skills)};`,
     'CREATE TABLE TOOLS (PROJECT_ID INT, TOOL VARCHAR(64));',
